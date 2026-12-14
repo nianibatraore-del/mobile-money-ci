@@ -18,7 +18,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) => RefreshIndicator(
-        onRefresh: () async => setState(() => _ops = widget.api.history()),
+        onRefresh: () async => setState(() { _ops = widget.api.history(); }),
         child: FutureBuilder<List<Operation>>(
           future: _ops,
           builder: (context, snap) {

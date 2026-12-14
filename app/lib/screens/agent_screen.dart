@@ -23,7 +23,7 @@ class _AgentScreenState extends State<AgentScreen> {
   String? _message;
   bool _busy = false;
 
-  void _reload() => setState(() => _balances = widget.api.agentBalances());
+  void _reload() => setState(() { _balances = widget.api.agentBalances(); });
 
   Future<void> _guard(Future<String> Function() f) async {
     setState(() {

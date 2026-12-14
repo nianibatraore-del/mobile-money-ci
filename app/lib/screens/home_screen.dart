@@ -18,7 +18,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late Future<List<LinkedWallet>> _wallets = widget.api.wallets();
 
-  void _reload() => setState(() => _wallets = widget.api.wallets());
+  void _reload() => setState(() { _wallets = widget.api.wallets(); });
 
   Future<void> _addWallet() async {
     Operator? op;
