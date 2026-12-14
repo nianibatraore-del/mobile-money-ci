@@ -1,0 +1,30 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "API",
+      "type": "node",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/api",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "start:dev"],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "App dans Chrome",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/app",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      "args": ["--dart-define=API_URL=http://localhost:3000"]
+    }
+  ],
+  "compounds": [
+    {
+      "name": "API + App",
+      "configurations": ["API", "App dans Chrome"],
+      "stopAll": true
+    }
+  ]
+}

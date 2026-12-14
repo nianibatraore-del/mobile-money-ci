@@ -1,0 +1,26 @@
+### Requêtes de test, à lancer depuis VS Code (extension « REST Client ») :
+### cliquer sur « Send Request » au-dessus de chaque requête.
+### Fonctionne seulement en mode test (ALLOW_SANDBOX_SETTLE=true dans api/.env).
+
+@api = http://localhost:3000
+
+### L'API répond-elle ?
+GET {{api}}/health
+
+### Faire avancer la dernière opération en attente (validation du client, puis envoi)
+POST {{api}}/sandbox/advance
+Content-Type: application/json
+
+{}
+
+### Même chose, mais en échec (pour tester le remboursement)
+POST {{api}}/sandbox/advance
+Content-Type: application/json
+
+{ "status": "failed" }
+
+### Transformer un numéro en agent (se reconnecter ensuite avec ce numéro)
+POST {{api}}/sandbox/make-agent
+Content-Type: application/json
+
+{ "phone": "0505050505", "shopName": "Boutique test" }

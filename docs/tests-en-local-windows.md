@@ -118,7 +118,26 @@ Pour tester un échec et le remboursement automatique, remplacer `'{}'` par `'{"
 3. Dans l'app : se déconnecter (icône en haut à droite), se connecter avec `05 05 05 05 05`, créer un PIN. L'onglet **Agent** apparaît.
 4. Saisir le code du client puis le PIN : l'app indique le montant à remettre, et le float et les commissions de l'agent augmentent.
 
-## Lancer les tests automatiques
+## Tout faire depuis VS Code
+
+Le dépôt contient une configuration VS Code prête à l'emploi.
+
+1. Dans VS Code : **Fichier → Ouvrir le dossier…** et choisir `mobile-money-ci`.
+2. VS Code propose d'installer les extensions recommandées (Flutter, Dart, REST Client) : accepter.
+3. Faire une fois les étapes 3 (base de données) et 4 (fichier `api\.env`) ci-dessus, puis **Terminal → Exécuter la tâche… → API : installer les dépendances**.
+
+Ensuite :
+
+| Pour… | Dans VS Code |
+| --- | --- |
+| Lancer l'API et l'app ensemble | Onglet **Exécuter et déboguer** (Ctrl+Maj+D), choisir **API + App**, puis ▶ |
+| Lancer tous les tests automatiques | **Terminal → Exécuter la tâche de test…** puis **Tous les tests** |
+| Lancer seulement ceux de l'API ou de l'app | **Terminal → Exécuter la tâche…** puis **API : tests** ou **App : tests** |
+| Simuler la validation d'un paiement, créer un agent | Ouvrir `api\requests.http` et cliquer sur **Send Request** au-dessus de la requête voulue |
+
+Les résultats des tests s'affichent dans le panneau **Terminal** en bas : `Tests: 39 passed` côté API, `All tests passed!` côté app.
+
+## Lancer les tests automatiques (sans VS Code)
 
 ```powershell
 cd $HOME\INFORMATIQUE\mobile-money-ci\api
