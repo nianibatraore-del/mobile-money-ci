@@ -83,11 +83,31 @@ export class Operation {
   @Column({ type: 'timestamptz', nullable: true })
   codeExpiresAt?: Date;
 
+  /** Agrégateur choisi par le routeur pour chaque étape, et identifiant de l'opération chez lui. */
+  @Column({ nullable: true })
+  collectProvider?: string;
+
+  @Index()
   @Column({ nullable: true })
   collectProviderRef?: string;
 
+  /** Page de paiement de l'agrégateur, quand la collecte se valide chez lui. */
+  @Column({ nullable: true })
+  collectCheckoutUrl?: string;
+
+  @Column({ nullable: true })
+  payoutProvider?: string;
+
+  @Index()
   @Column({ nullable: true })
   payoutProviderRef?: string;
+
+  @Column({ nullable: true })
+  refundProvider?: string;
+
+  @Index()
+  @Column({ nullable: true })
+  refundProviderRef?: string;
 
   @Column({ nullable: true })
   failureReason?: string;

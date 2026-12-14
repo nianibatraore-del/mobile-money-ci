@@ -1,38 +1,68 @@
-import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, Inject, Post, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, Param, Post, Req } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
+import { normalizeMsisdn } from '../operators/operator';
 import { OperationsService } from '../transfers/operations.service';
-import { PAYMENT_PROVIDER, PaymentProvider, ProviderEvent } from './payment-provider';
+import { UsersService } from '../users/users.service';
+import { PaymentRouter } from './payment-router';
+import { SandboxProvider } from './sandbox.provider';
 
 @Controller()
 export class WebhookController {
   constructor(
-    @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
+    private readonly router: PaymentRouter,
     private readonly ops: OperationsService,
     private readonly config: ConfigService,
+    private readonly users: UsersService,
   ) {}
 
-  /** Notifications de l'agrégateur (collecte ou envoi terminés). */
-  @Post('payments/webhook')
+  /**
+   * Notifications des agrégateurs : une adresse par agrégateur (…/payments/webhook/cinetpay, …/moneroo).
+   * Le webhook dit seulement quelle opération regarder ; son statut est relu par l'API de l'agrégateur.
+   */
+  @Post('payments/webhook/:provider')
   @HttpCode(200)
-  async webhook(@Req() req: RawBodyRequest<Request>) {
-    let event: ProviderEvent;
+  async webhook(@Param('provider') name: string, @Req() req: RawBodyRequest<Request>) {
+    let provider;
     try {
-      event = this.provider.parseWebhook(req.headers, req.rawBody ?? Buffer.from(''));
+      provider = this.router.get(name);
+    } catch {
+      throw new BadRequestException('Agrégateur inconnu');
+    }
+    let signal;
+    try {
+      signal = provider.parseWebhook(req.headers, req.rawBody ?? Buffer.from(''), req.body);
     } catch (e) {
       throw new BadRequestException((e as Error).message);
     }
-    await this.ops.handleEvent(event);
+    await this.ops.handleSignal(name, signal);
     return { ok: true };
   }
 
-  /** Développement uniquement : termine une opération du simulateur sans signature. */
+  /**
+   * Développement et environnement de test uniquement : fixe le résultat d'un mouvement du simulateur
+   * (`reference` = `<id opération>:collect|payout|refund`), puis fait avancer l'opération.
+   */
   @Post('sandbox/settle')
   @HttpCode(200)
-  async settle(@Body() event: ProviderEvent) {
-    if (this.provider.name !== 'sandbox' || this.config.get('NODE_ENV') === 'production') throw new ForbiddenException();
-    await this.ops.handleEvent(event);
+  async settle(@Body() body: { reference: string; status: 'success' | 'failed'; provider?: string }) {
+    if (this.config.get('ALLOW_SANDBOX_SETTLE') !== 'true') throw new ForbiddenException();
+    const provider = this.router.get(body.provider ?? 'sandbox');
+    if (!(provider instanceof SandboxProvider)) throw new ForbiddenException();
+    const providerRef = provider.settle(body.reference, body.status);
+    const kind = body.reference.endsWith(':collect') ? 'collect' : 'payout';
+    await this.ops.handleSignal(provider.name, { kind, providerRef });
+    return { ok: true };
+  }
+
+  /** Environnement de test uniquement : transforme un compte existant en agent (il doit se reconnecter). */
+  @Post('sandbox/make-agent')
+  @HttpCode(200)
+  async makeAgent(@Body() body: { phone: string; shopName?: string }) {
+    if (this.config.get('ALLOW_SANDBOX_SETTLE') !== 'true') throw new ForbiddenException();
+    const user = await this.users.findOrCreateByPhone(normalizeMsisdn(body.phone));
+    await this.users.makeAgent(user.id, body.shopName ?? 'Point de test');
     return { ok: true };
   }
 }

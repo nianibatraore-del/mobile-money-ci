@@ -10,9 +10,13 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.enableCors();
 
-  // Rembourse les codes de retrait expirés chaque minute.
+  // Chaque minute : rembourse les codes de retrait expirés, et relit chez les agrégateurs
+  // le statut des opérations restées en attente (au cas où un webhook se serait perdu).
   const ops = app.get(OperationsService);
-  setInterval(() => ops.expireWithdrawalCodes().catch((e) => console.error(e)), 60_000);
+  setInterval(() => {
+    ops.expireWithdrawalCodes().catch((e) => console.error(e));
+    ops.reconcilePending().catch((e) => console.error(e));
+  }, 60_000);
 
   await app.listen(Number(process.env.PORT ?? 3000));
 }

@@ -1,0 +1,53 @@
+# Environnement de TEST en ligne sur Render (offre gratuite).
+# Aucun argent réel : l'API utilise le simulateur d'agrégateur.
+# Mode d'emploi : docs/deploiement-test.md
+services:
+  - type: web
+    name: mm-ci-api-test
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mm-ci-db-test
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SANDBOX_WEBHOOK_SECRET
+        generateValue: true
+      - key: PAYMENT_PROVIDERS
+        value: sandbox
+      - key: ALLOW_SANDBOX_SETTLE
+        value: "true"
+      - key: OTP_DEV_ECHO
+        value: "true"
+      # Adresse publique de l'API, à renseigner après la première mise en ligne
+      # (ex. https://mm-ci-api-test.onrender.com).
+      - key: PUBLIC_API_URL
+        sync: false
+
+  - type: web
+    name: mm-ci-web-test
+    runtime: static
+    rootDir: app
+    buildCommand: ./scripts/build-web.sh
+    staticPublishPath: ./build/web
+    envVars:
+      # Même adresse que PUBLIC_API_URL ci-dessus.
+      - key: API_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+databases:
+  - name: mm-ci-db-test
+    plan: free
+    databaseName: mobile_money
+    user: mm

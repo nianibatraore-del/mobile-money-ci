@@ -21,7 +21,10 @@ export class FeesService {
     if (!Number.isInteger(amount) || amount <= 0) {
       throw new Error('Le montant doit être un entier positif en FCFA');
     }
-    const fee = Math.max(min, Math.ceil((amount * bps) / 10_000));
+    let fee = Math.max(min, Math.ceil((amount * bps) / 10_000));
+    // Les agrégateurs (CinetPay notamment) exigent des multiples de 5 FCFA : on arrondit les frais
+    // pour que le total débité le soit.
+    fee += (5 - ((amount + fee) % 5)) % 5;
     return { amount, fee, total: amount + fee };
   }
 

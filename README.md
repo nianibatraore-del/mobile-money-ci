@@ -51,13 +51,13 @@ L'agent se reconnecte pour voir l'onglet Agent. Son float se recharge par `POST 
 
 ### Simuler l'agrégateur
 
-Avec `PAYMENT_PROVIDER=sandbox`, rien ne part chez un vrai opérateur : chaque collecte et chaque envoi restent « en attente ». Pour les terminer :
+Avec `PAYMENT_PROVIDERS=sandbox`, rien ne part chez un vrai opérateur : chaque collecte et chaque envoi restent « en attente ». Pour les terminer (avec `ALLOW_SANDBOX_SETTLE=true`) :
 
 ```bash
 curl -X POST localhost:3000/sandbox/settle -H 'Content-Type: application/json' \
-  -d '{"reference":"<id>:collect","kind":"collection","status":"success"}'
+  -d '{"reference":"<id>:collect","status":"success"}'
 curl -X POST localhost:3000/sandbox/settle -H 'Content-Type: application/json' \
-  -d '{"reference":"<id>:payout","kind":"payout","status":"success"}'
+  -d '{"reference":"<id>:payout","status":"success"}'
 ```
 
 `status` peut valoir `failed` pour tester les remboursements. Cette route est désactivée en production.
@@ -74,14 +74,36 @@ L'établissement de paiement n'émet pas de monnaie électronique : l'app ne tie
 
 Chaque mouvement est écrit dans un **grand livre en double écriture** (`ledger_entries`), dont la somme est toujours nulle. Chaque opération porte une **clé d'idempotence** envoyée par l'app, et les webhooks rejoués sont sans effet : un envoi ne part jamais deux fois.
 
-## Brancher un vrai agrégateur
+## Plusieurs agrégateurs
 
-Tout passe par l'interface `PaymentProvider` (`api/src/payments/payment-provider.ts`) : `collect`, `payout`, `parseWebhook`. Pour CinetPay, Hub2, PayDunya ou un autre, écrire un adaptateur qui l'implémente, puis le déclarer dans `api/src/app.module.ts` selon `PAYMENT_PROVIDER`. Le passage ultérieur aux connexions directes avec les opérateurs ou à PI-SPI se fera de la même façon.
+L'API passe par un **routeur multi-agrégateurs** (`api/src/payments/payment-router.ts`) :
+
+- `PAYMENT_PROVIDERS=cinetpay,moneroo` donne l'ordre de préférence ;
+- `PAYMENT_ROUTES` permet de choisir par réseau, par exemple Moneroo d'abord pour Wave ;
+- si un agrégateur refuse ou est injoignable, le routeur passe au suivant ;
+- un agrégateur qui échoue 3 fois de suite est mis de côté 1 minute ;
+- si l'issue d'un envoi est inconnue (délai dépassé), le routeur **ne bascule pas**, pour ne jamais payer deux fois : l'opération passe en revue manuelle ;
+- les webhooks arrivent sur `/payments/webhook/<agrégateur>`. Leur contenu n'est jamais cru tel quel : l'API relit le statut chez l'agrégateur. Chaque minute, elle revérifie aussi les opérations restées en attente.
+
+| Agrégateur | État | Notes |
+| --- | --- | --- |
+| Simulateur (`sandbox`) | Prêt | Développement et environnement de test |
+| CinetPay | Écrit d'après la doc publique, à tester en bac à sable | Collecte par page de paiement CinetPay. Les transferts demandent une confirmation par e-mail sauf si l'IP du serveur est autorisée par CinetPay. |
+| Moneroo | Écrit d'après la doc publique, à tester en bac à sable | Collecte par page de paiement Moneroo, envois `orange_ci`, `mtn_ci`, `moov_ci`, `wave_ci` |
+| Hub2, PayDunya | À faire | Leur documentation API n'est pas publique : elle est fournie à l'ouverture du compte marchand |
+
+Ajouter un agrégateur : écrire une classe qui implémente `PaymentProvider` (`api/src/payments/payment-provider.ts`) et la déclarer dans `api/src/payments/providers.factory.ts`.
+
+Tous les montants sont des multiples de 5 FCFA (exigence CinetPay) : les frais sont arrondis en conséquence.
+
+## Environnement de test en ligne
+
+Voir [docs/deploiement-test.md](docs/deploiement-test.md) : Render, offre gratuite, en quelques clics depuis `render.yaml`.
 
 ## Tests
 
 ```bash
-cd api && npm test        # 16 tests, dont les parcours complets envoi / retrait / dépôt / remboursement
+cd api && npm test        # 38 tests : parcours complets, routeur, adaptateurs CinetPay et Moneroo
 cd app && flutter test
 ```
 
@@ -89,7 +111,7 @@ cd app && flutter test
 
 - remplacer `synchronize` de TypeORM par des migrations ;
 - brancher le fournisseur SMS (OTP et codes de retrait) et le KYC (CNI + selfie) ;
-- écrire l'adaptateur de l'agrégateur choisi et tester en mode bac à sable chez lui ;
+- tester les adaptateurs CinetPay et Moneroo en bac à sable chez eux, écrire ceux de Hub2 et PayDunya ;
 - plafonds par client et par jour, détection de fraude simple, journal d'audit consultable ;
 - rapprochement quotidien entre le grand livre et les relevés de l'agrégateur ;
 - revue juridique des parcours avec le périmètre exact de l'agrément.

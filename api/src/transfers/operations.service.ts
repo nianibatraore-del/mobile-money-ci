@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomInt } from 'crypto';
@@ -7,7 +7,8 @@ import { FeesService } from '../fees/fees.service';
 import { Accounts } from '../ledger/accounts';
 import { LedgerService } from '../ledger/ledger.service';
 import { Operator, normalizeMsisdn } from '../operators/operator';
-import { PAYMENT_PROVIDER, PaymentProvider, ProviderEvent } from '../payments/payment-provider';
+import { MovementKind, ProviderError, WebhookSignal } from '../payments/payment-provider';
+import { PaymentRouter } from '../payments/payment-router';
 import { Role, User } from '../users/user.entity';
 import { Operation, OperationStatus as S, OperationType as T } from './operation.entity';
 
@@ -34,6 +35,14 @@ export interface DepositRequest {
   amount: number;
 }
 
+/** Résultat final d'une étape chez l'agrégateur, rattaché à notre référence. */
+export interface ProviderEvent {
+  reference: string;
+  kind: 'collection' | 'payout';
+  status: 'success' | 'failed';
+  reason?: string;
+}
+
 const hashCode = (code: string) => createHash('sha256').update(code).digest('hex');
 
 /**
@@ -53,7 +62,7 @@ export class OperationsService {
   constructor(
     @InjectRepository(Operation) private readonly ops: Repository<Operation>,
     @InjectRepository(User) private readonly users: Repository<User>,
-    @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
+    private readonly router: PaymentRouter,
     private readonly ledger: LedgerService,
     private readonly fees: FeesService,
     private readonly config: ConfigService,
@@ -138,16 +147,22 @@ export class OperationsService {
       return existing;
     }
     const op = await this.ops.save(this.ops.create({ ...fields, userId, idempotencyKey, status: S.COLLECT_PENDING }));
-    const res = await this.provider.collect({
-      reference: `${op.id}:collect`,
-      operator: op.sourceOperator!,
-      msisdn: op.sourceMsisdn!,
-      amount: op.amount + op.fee,
-      description: this.describe(op),
-    });
-    op.collectProviderRef = res.providerRef;
-    await this.ops.save(op);
-    if (res.status !== 'pending') await this.handleEvent({ reference: `${op.id}:collect`, kind: 'collection', status: res.status });
+    try {
+      const res = await this.router.collect({
+        reference: `${op.id}:collect`,
+        operator: op.sourceOperator!,
+        msisdn: op.sourceMsisdn!,
+        amount: op.amount + op.fee,
+        description: this.describe(op),
+      });
+      await this.ops.update(
+        { id: op.id },
+        { collectProvider: res.provider, collectProviderRef: res.providerRef, collectCheckoutUrl: res.checkoutUrl },
+      );
+      if (res.status !== 'pending') await this.handleEvent({ reference: `${op.id}:collect`, kind: 'collection', status: res.status });
+    } catch (e) {
+      await this.onProviderError(op.id, S.COLLECT_PENDING, e);
+    }
     return this.get(op.id);
   }
 
@@ -275,6 +290,61 @@ export class OperationsService {
     return expired.length;
   }
 
+  // ------------------------------------------- webhooks et vérification
+
+  /**
+   * Un agrégateur signale un changement. On retrouve l'opération par son identifiant chez lui,
+   * puis on relit le statut directement par son API : le contenu du webhook n'est jamais cru tel quel.
+   */
+  async handleSignal(provider: string, signal: WebhookSignal): Promise<void> {
+    const ref = signal.providerRef;
+    const where =
+      signal.kind === 'collect'
+        ? [{ collectProvider: provider, collectProviderRef: ref }]
+        : [
+            { payoutProvider: provider, payoutProviderRef: ref },
+            { refundProvider: provider, refundProviderRef: ref },
+          ];
+    const op = await this.ops.findOne({ where });
+    if (!op) {
+      this.log.warn(`Signal ${provider} sans opération connue : ${signal.kind} ${ref}`);
+      return;
+    }
+    const step = signal.kind === 'collect' ? 'collect' : op.refundProviderRef === ref ? 'refund' : 'payout';
+    await this.checkStep(op, step);
+  }
+
+  /** Relit chez l'agrégateur le statut d'une étape en attente et fait avancer l'opération. */
+  private async checkStep(op: Operation, step: 'collect' | 'payout' | 'refund'): Promise<void> {
+    const provider = step === 'collect' ? op.collectProvider : step === 'payout' ? op.payoutProvider : op.refundProvider;
+    const ref = step === 'collect' ? op.collectProviderRef : step === 'payout' ? op.payoutProviderRef : op.refundProviderRef;
+    if (!provider || !ref) return;
+    const kind: MovementKind = step === 'collect' ? 'collect' : 'payout';
+    const status = await this.router.status(provider, kind, ref);
+    if (status === 'pending') return;
+    await this.handleEvent({ reference: `${op.id}:${step}`, kind: step === 'collect' ? 'collection' : 'payout', status });
+  }
+
+  /**
+   * Filet de sécurité si un webhook se perd : à lancer chaque minute.
+   * Relit le statut des opérations en attente depuis plus de `olderThanMs`.
+   */
+  async reconcilePending(olderThanMs = 2 * 60_000, now = new Date()): Promise<number> {
+    const stale = await this.ops.find({
+      where: { status: In([S.COLLECT_PENDING, S.PAYOUT_PENDING, S.REFUND_PENDING]), updatedAt: LessThan(new Date(now.getTime() - olderThanMs)) },
+      take: 200,
+    });
+    for (const op of stale) {
+      const step = op.status === S.COLLECT_PENDING ? 'collect' : op.status === S.PAYOUT_PENDING ? 'payout' : 'refund';
+      try {
+        await this.checkStep(op, step);
+      } catch (e) {
+        this.log.warn(`Vérification de ${op.id} impossible : ${(e as Error).message}`);
+      }
+    }
+    return stale.length;
+  }
+
   // --------------------------------------------------------------- lecture
 
   async get(id: string): Promise<Operation> {
@@ -302,27 +372,54 @@ export class OperationsService {
   // ------------------------------------------------------------- interne
 
   private async startPayout(op: Operation): Promise<Operation> {
-    const res = await this.provider.payout({
-      reference: `${op.id}:payout`,
-      operator: op.destOperator!,
-      msisdn: op.destMsisdn!,
-      amount: op.amount,
-      description: this.describe(op),
-    });
-    await this.ops.update({ id: op.id }, { payoutProviderRef: res.providerRef });
-    if (res.status !== 'pending') await this.handleEvent({ reference: `${op.id}:payout`, kind: 'payout', status: res.status });
+    try {
+      const res = await this.router.payout({
+        reference: `${op.id}:payout`,
+        operator: op.destOperator!,
+        msisdn: op.destMsisdn!,
+        amount: op.amount,
+        description: this.describe(op),
+      });
+      await this.ops.update({ id: op.id }, { payoutProvider: res.provider, payoutProviderRef: res.providerRef });
+      if (res.status !== 'pending') await this.handleEvent({ reference: `${op.id}:payout`, kind: 'payout', status: res.status });
+    } catch (e) {
+      if (e instanceof ProviderError && e.executed === false) {
+        // Aucun agrégateur n'a pu envoyer : même traitement qu'un envoi refusé (remboursement).
+        await this.handleEvent({ reference: `${op.id}:payout`, kind: 'payout', status: 'failed', reason: e.message });
+      } else {
+        await this.onProviderError(op.id, S.PAYOUT_PENDING, e);
+      }
+    }
     return this.get(op.id);
   }
 
   private async startRefund(op: Operation): Promise<void> {
-    const res = await this.provider.payout({
-      reference: `${op.id}:refund`,
-      operator: op.sourceOperator!,
-      msisdn: op.sourceMsisdn!,
-      amount: op.amount + op.fee,
-      description: `Remboursement ${op.id.slice(0, 8)}`,
-    });
-    if (res.status !== 'pending') await this.handleEvent({ reference: `${op.id}:refund`, kind: 'payout', status: res.status });
+    try {
+      const res = await this.router.payout({
+        reference: `${op.id}:refund`,
+        operator: op.sourceOperator!,
+        msisdn: op.sourceMsisdn!,
+        amount: op.amount + op.fee,
+        description: `Remboursement ${op.id.slice(0, 8)}`,
+      });
+      await this.ops.update({ id: op.id }, { refundProvider: res.provider, refundProviderRef: res.providerRef });
+      if (res.status !== 'pending') await this.handleEvent({ reference: `${op.id}:refund`, kind: 'payout', status: res.status });
+    } catch (e) {
+      await this.onProviderError(op.id, S.REFUND_PENDING, e);
+    }
+  }
+
+  /**
+   * Erreur d'agrégateur au lancement d'une étape.
+   * Collecte jamais partie : l'opération échoue proprement. Toute autre situation (issue inconnue,
+   * remboursement impossible) passe en revue manuelle : on ne relance jamais un paiement à l'aveugle.
+   */
+  private async onProviderError(id: string, from: S, e: unknown): Promise<void> {
+    const msg = e instanceof Error ? e.message : String(e);
+    const sure = e instanceof ProviderError && e.executed === false;
+    const to = from === S.COLLECT_PENDING && sure ? S.FAILED : S.NEEDS_REVIEW;
+    this.log.error(`Opération ${id} (${from}) → ${to} : ${msg}`);
+    await this.transition(id, from, to, undefined, { failureReason: msg });
   }
 
   /**
@@ -350,6 +447,7 @@ export class OperationsService {
 
   private checkAmount(amount: number): void {
     if (!Number.isInteger(amount) || amount <= 0) throw new BadRequestException('Montant invalide');
+    if (amount % 5 !== 0) throw new BadRequestException('Le montant doit être un multiple de 5 FCFA');
     if (amount > this.fees.maxTransaction()) {
       throw new BadRequestException(`Montant maximum par opération : ${this.fees.maxTransaction()} FCFA`);
     }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/api.dart';
 import '../core/operators.dart';
@@ -62,7 +63,18 @@ class _OperationScreenState extends State<OperationScreen> {
         const SizedBox(height: 8),
         Text(fcfa(op.amount), textAlign: TextAlign.center, style: text.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
         const SizedBox(height: 16),
-        if (op.status == 'collect_pending')
+        if (op.status == 'collect_pending' && op.checkoutUrl != null) ...[
+          Text(
+            'Validez le paiement de ${fcfa(op.total)} avec votre compte ${op.source?.label ?? ''} sur la page sécurisée.',
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: () => launchUrl(Uri.parse(op.checkoutUrl!), mode: LaunchMode.externalApplication),
+            icon: const Icon(Icons.lock_outline),
+            label: const Text('Valider le paiement'),
+          ),
+        ] else if (op.status == 'collect_pending')
           Text(
             '${op.source?.label ?? 'Votre opérateur'} vous envoie une demande de paiement de ${fcfa(op.total)}. '
             'Saisissez votre code ${op.source?.short ?? ''} sur votre téléphone pour l\'accepter.',

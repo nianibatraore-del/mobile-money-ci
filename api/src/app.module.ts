@@ -8,10 +8,12 @@ import { AuthService } from './auth/auth.service';
 import { OtpChallenge } from './auth/otp.entity';
 import { AgentController } from './cash/agent.controller';
 import { FeesService } from './fees/fees.service';
+import { HealthController } from './health.controller';
 import { LedgerEntry } from './ledger/ledger-entry.entity';
 import { LedgerService } from './ledger/ledger.service';
-import { PAYMENT_PROVIDER } from './payments/payment-provider';
-import { SandboxProvider } from './payments/sandbox.provider';
+import { PAYMENT_PROVIDERS } from './payments/payment-provider';
+import { PaymentRouter } from './payments/payment-router';
+import { buildProviders } from './payments/providers.factory';
 import { WebhookController } from './payments/webhook.controller';
 import { Operation } from './transfers/operation.entity';
 import { OperationsController } from './transfers/operations.controller';
@@ -46,7 +48,7 @@ export const ENTITIES = [User, OtpChallenge, LinkedWallet, Operation, LedgerEntr
       }),
     }),
   ],
-  controllers: [AuthController, WalletsController, OperatorsController, OperationsController, AgentController, WebhookController],
+  controllers: [HealthController, AuthController, WalletsController, OperatorsController, OperationsController, AgentController, WebhookController],
   providers: [
     AuthService,
     AuthGuard,
@@ -54,15 +56,8 @@ export const ENTITIES = [User, OtpChallenge, LinkedWallet, Operation, LedgerEntr
     FeesService,
     LedgerService,
     OperationsService,
-    {
-      provide: PAYMENT_PROVIDER,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => {
-        const name = config.get('PAYMENT_PROVIDER', 'sandbox');
-        if (name === 'sandbox') return new SandboxProvider(config.getOrThrow('PAYMENT_WEBHOOK_SECRET'));
-        throw new Error(`Adaptateur « ${name} » pas encore écrit : voir src/payments/payment-provider.ts`);
-      },
-    },
+    PaymentRouter,
+    { provide: PAYMENT_PROVIDERS, inject: [ConfigService], useFactory: buildProviders },
   ],
 })
 export class AppModule {}

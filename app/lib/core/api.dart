@@ -35,6 +35,8 @@ class Operation {
   int get fee => json['fee'];
   int get total => json['total'] ?? amount + fee;
   String? get withdrawalCode => json['withdrawalCode'];
+  /// Page de paiement de l'agrégateur, quand la collecte se valide chez lui.
+  String? get checkoutUrl => json['collectCheckoutUrl'];
   String? get failureReason => json['failureReason'];
   Operator? get source => json['sourceOperator'] == null ? null : Operator.fromId(json['sourceOperator']);
   Operator? get dest => json['destOperator'] == null ? null : Operator.fromId(json['destOperator']);
