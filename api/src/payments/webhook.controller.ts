@@ -56,6 +56,23 @@ export class WebhookController {
     return { ok: true };
   }
 
+  /**
+   * Environnement de test uniquement : fait avancer d'une étape l'opération en attente la plus récente
+   * (validation du client, puis envoi au bénéficiaire). `status` : success (par défaut) ou failed.
+   */
+  @Post('sandbox/advance')
+  @HttpCode(200)
+  async advance(@Body() body: { status?: 'success' | 'failed' }) {
+    if (this.config.get('ALLOW_SANDBOX_SETTLE') !== 'true') throw new ForbiddenException();
+    const op = await this.ops.latestPending();
+    if (!op) return { ok: false, message: 'Aucune opération en attente' };
+    const step = op.status === 'collect_pending' ? 'collect' : op.status === 'payout_pending' ? 'payout' : 'refund';
+    const providerName = (step === 'collect' ? op.collectProvider : step === 'payout' ? op.payoutProvider : op.refundProvider) ?? 'sandbox';
+    await this.settle({ reference: `${op.id}:${step}`, status: body?.status ?? 'success', provider: providerName });
+    const after = await this.ops.get(op.id);
+    return { ok: true, operation: op.id, step, status: after.status };
+  }
+
   /** Environnement de test uniquement : transforme un compte existant en agent (il doit se reconnecter). */
   @Post('sandbox/make-agent')
   @HttpCode(200)

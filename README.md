@@ -23,6 +23,8 @@ Le nom et l'identité visuelle définitifs viendront plus tard : « Mobile Money
 
 ## Démarrer
 
+Guide pas à pas pour Windows : [docs/tests-en-local-windows.md](docs/tests-en-local-windows.md).
+
 ```bash
 # 1. Base de données
 docker compose up -d
@@ -60,7 +62,7 @@ curl -X POST localhost:3000/sandbox/settle -H 'Content-Type: application/json' \
   -d '{"reference":"<id>:payout","status":"success"}'
 ```
 
-`status` peut valoir `failed` pour tester les remboursements. Cette route est désactivée en production.
+`status` peut valoir `failed` pour tester les remboursements. Plus simple : `POST /sandbox/advance` fait avancer d'une étape l'opération en attente la plus récente. Ces routes ne marchent que si `ALLOW_SANDBOX_SETTLE=true`.
 
 ## Fonctionnement de l'argent
 

@@ -365,6 +365,14 @@ export class OperationsService {
     };
   }
 
+  /** Environnement de test : l'opération en attente la plus récente. */
+  latestPending(): Promise<Operation | null> {
+    return this.ops.findOne({
+      where: { status: In([S.COLLECT_PENDING, S.PAYOUT_PENDING, S.REFUND_PENDING]) },
+      order: { updatedAt: 'DESC' },
+    });
+  }
+
   pendingCount(): Promise<number> {
     return this.ops.count({ where: { status: In([S.COLLECT_PENDING, S.PAYOUT_PENDING, S.REFUND_PENDING]) } });
   }

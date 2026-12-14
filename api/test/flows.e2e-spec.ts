@@ -338,4 +338,17 @@ describe('Parcours complets (API + grand livre)', () => {
     expect(own.reduce((sum, e) => sum + Number(e.amount), 0)).toBe(0);
     await expectLedgerBalanced();
   });
+
+  it('environnement de test : /sandbox/advance fait avancer la dernière opération', async () => {
+    const u = await login('0758000020');
+    const t = await http()
+      .post('/transfers')
+      .set('Authorization', `Bearer ${u.token}`)
+      .send({ idempotencyKey: idem(), pin: '1234', sourceOperator: 'orange', sourceMsisdn: '0758000020', destOperator: 'wave', destMsisdn: '0700000020', amount: 4_000 })
+      .expect(201);
+    const a = await http().post('/sandbox/advance').send({}).expect(200);
+    expect(a.body).toMatchObject({ operation: t.body.id, step: 'collect', status: 'payout_pending' });
+    const b = await http().post('/sandbox/advance').send({}).expect(200);
+    expect(b.body).toMatchObject({ operation: t.body.id, step: 'payout', status: 'completed' });
+  });
 });

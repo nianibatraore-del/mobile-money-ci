@@ -44,21 +44,20 @@ Render peut ajouter un suffixe au nom si `mm-ci-api-test` est déjà pris. Ouvri
 1. Ouvrir l'adresse du service `mm-ci-web-test`.
 2. Se connecter avec un numéro ivoirien : le code SMS est pré-rempli (mode test).
 3. Lier un portefeuille, puis faire un envoi.
-4. L'opération reste « Validez sur votre téléphone » : c'est normal, il n'y a pas de vrai opérateur. Pour simuler la validation du client, puis l'envoi au bénéficiaire :
+4. L'opération reste « Validez sur votre téléphone » : c'est normal, il n'y a pas de vrai opérateur. Pour simuler la validation du client, puis l'envoi au bénéficiaire, lancer deux fois (PowerShell) :
 
-```bash
-API=https://mm-ci-api-test.onrender.com     # votre adresse
-ID=<identifiant de l'opération>              # visible dans l'historique (Référence) ou dans les logs Render
-curl -X POST $API/sandbox/settle -H 'Content-Type: application/json' -d "{\"reference\":\"$ID:collect\",\"status\":\"success\"}"
-curl -X POST $API/sandbox/settle -H 'Content-Type: application/json' -d "{\"reference\":\"$ID:payout\",\"status\":\"success\"}"
+```powershell
+Invoke-RestMethod -Method Post -Uri https://mm-ci-api-test.onrender.com/sandbox/advance -ContentType application/json -Body '{}'
 ```
 
-Remplacer `success` par `failed` pour tester un échec et le remboursement automatique.
+(remplacer l'adresse par la vôtre). Chaque appel fait avancer d'une étape l'opération en attente la plus récente.
+
+Avec `-Body '{"status":"failed"}'` au second appel, on teste un échec et le remboursement automatique.
 
 ### 5. Tester le mode agent
 
-```bash
-curl -X POST $API/sandbox/make-agent -H 'Content-Type: application/json' -d '{"phone":"0505050505","shopName":"Boutique test"}'
+```powershell
+Invoke-RestMethod -Method Post -Uri https://mm-ci-api-test.onrender.com/sandbox/make-agent -ContentType application/json -Body '{"phone":"0505050505","shopName":"Boutique test"}'
 ```
 
 Se déconnecter puis se reconnecter avec ce numéro : l'onglet **Agent** apparaît. Un agent a besoin de float pour les dépôts ; il le gagne en servant des retraits (ou par `POST /agent/float/topup`).
