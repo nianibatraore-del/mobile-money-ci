@@ -4,7 +4,6 @@ Application multi-opérateurs (Orange Money, MTN MoMo, Moov Money, Wave) pour la
 
 La V1 vise les **particuliers** :
 
-- envoyer de l'argent d'un portefeuille vers n'importe quel réseau, frais affichés avant validation ;
 - retirer des espèces chez un agent du réseau avec un code à usage unique (15 minutes) ;
 - déposer des espèces chez un agent, versées sur le portefeuille du client ;
 - historique unifié de tous les portefeuilles.
@@ -70,7 +69,7 @@ L'établissement de paiement n'émet pas de monnaie électronique : l'app ne tie
 
 | Opération | Étapes |
 | --- | --- |
-| Envoi | Collecte sur le portefeuille du client (il valide chez son opérateur) → envoi vers le bénéficiaire. Si l'envoi échoue, remboursement automatique du montant et des frais. |
+| Envoi (API seulement, retiré de l'app) | Collecte sur le portefeuille du client (il valide chez son opérateur) → envoi vers le bénéficiaire. Si l'envoi échoue, remboursement automatique du montant et des frais. |
 | Retrait | Collecte → code à 6 chiffres affiché dans l'app → l'agent saisit le code et remet les espèces. Son float est crédité, il touche une commission. Code expiré : remboursement automatique. |
 | Dépôt | L'agent reçoit les espèces → son float est débité → envoi vers le portefeuille du client. |
 

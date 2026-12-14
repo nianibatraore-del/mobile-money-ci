@@ -10,7 +10,8 @@ Une app multi-plateforme (Android, iOS, web) qui regroupe tous les services de m
 
 - L'entreprise détient un **agrément d'établissement de paiement BCEAO**. Elle n'émet pas de monnaie électronique : **l'app ne tient aucun solde client**. L'argent circule entre les portefeuilles existants des clients (Orange, MTN, Moov, Wave), via des agrégateurs.
 - L'entreprise a déjà un **réseau d'agents et de points de vente**. Ils utilisent la même app (onglet Agent) pour servir les retraits, enregistrer les dépôts, suivre leur float et leurs commissions.
-- **Dépôt et retrait d'espèces chez un agent** sont essentiels.
+- Les deux actions principales de l'app client sont **Dépôt** et **Retrait** d'espèces chez un agent. Décision du 14/12/2026 : l'envoi d'argent entre portefeuilles (« Envoyer ») est **retiré de l'app**. L'API garde la route `/transfers`, mais aucun écran ne l'utilise. Ne pas le remettre sans le demander.
+- Dépôt côté client : l'écran montre le portefeuille à créditer et son numéro. C'est l'agent qui enregistre le dépôt (onglet Agent), avec son float.
 - Lancement d'abord pour les **particuliers**. Marchands et entreprises viendront plus tard.
 - Tous les montants sont des multiples de 5 FCFA (exigence CinetPay).
 
@@ -42,7 +43,7 @@ cd api; npm run start:dev
 # App dans Chrome
 cd app; flutter run -d chrome --dart-define=API_URL=http://localhost:3000
 
-# Faire avancer la dernière opération simulée (à lancer 2 fois pour un envoi)
+# Faire avancer la dernière opération simulée (validation du client, ou arrivée de l'argent)
 Invoke-RestMethod -Method Post -Uri http://localhost:3000/sandbox/advance -ContentType application/json -Body '{}'
 
 # Tests

@@ -138,26 +138,7 @@ class Api {
       _send('POST', '/wallets', {'operator': op.id, 'msisdn': msisdn});
 
   // Opérations client
-  Future<Quote> quoteTransfer(int amount) async => Quote.fromJson(await _send('POST', '/quotes/transfer', {'amount': amount}));
   Future<Quote> quoteWithdrawal(int amount) async => Quote.fromJson(await _send('POST', '/quotes/withdrawal', {'amount': amount}));
-
-  Future<Operation> transfer({
-    required String idempotencyKey,
-    required String pin,
-    required LinkedWallet source,
-    required Operator dest,
-    required String destMsisdn,
-    required int amount,
-  }) async =>
-      Operation(await _send('POST', '/transfers', {
-        'idempotencyKey': idempotencyKey,
-        'pin': pin,
-        'sourceOperator': source.operator.id,
-        'sourceMsisdn': source.msisdn,
-        'destOperator': dest.id,
-        'destMsisdn': destMsisdn,
-        'amount': amount,
-      }));
 
   Future<Operation> withdraw({
     required String idempotencyKey,

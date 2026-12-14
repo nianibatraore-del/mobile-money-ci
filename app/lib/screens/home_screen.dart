@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/api.dart';
 import '../core/operators.dart';
 import '../widgets/operator_picker.dart';
-import 'send_screen.dart';
+import 'deposit_screen.dart';
 import 'withdraw_screen.dart';
 
 /// Accueil : actions principales et portefeuilles liés.
@@ -75,9 +75,9 @@ class _HomeScreenState extends State<HomeScreen> {
             Row(children: [
               Expanded(
                 child: _Action(
-                  icon: Icons.arrow_forward,
-                  label: 'Envoyer',
-                  onTap: hasWallet ? () => _open(SendScreen(api: widget.api, wallets: wallets)) : null,
+                  icon: Icons.savings_outlined,
+                  label: 'Dépôt',
+                  onTap: hasWallet ? () => _open(DepositScreen(wallets: wallets)) : null,
                 ),
               ),
               const SizedBox(width: 12),

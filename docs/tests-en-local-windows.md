@@ -79,44 +79,43 @@ flutter run -d chrome --dart-define=API_URL=http://localhost:3000
 
 L'app s'ouvre dans Chrome.
 
-## 6. Faire un envoi de test
+## 6. Tester un retrait chez un agent
 
 1. Saisir un numéro ivoirien (ex. `07 58 12 34 56`), puis **Recevoir un code** : le code est pré-rempli en mode test. Valider.
 2. Créer un code PIN à 4 chiffres.
 3. **Lier** un portefeuille : Orange, numéro `07 58 12 34 56`.
-4. **Envoyer** : bénéficiaire `05 01 02 03 04`, réseau Wave, montant `10000`. Confirmer avec le PIN.
-5. L'écran affiche « Validez sur votre téléphone » : c'est l'étape où, en vrai, le client confirme chez Orange.
-
-Pour simuler cette validation, ouvrir une **troisième** fenêtre PowerShell :
-
-```powershell
-# Le client valide chez son opérateur
-Invoke-RestMethod -Method Post -Uri http://localhost:3000/sandbox/advance -ContentType application/json -Body '{}'
-# L'argent arrive chez le bénéficiaire
-Invoke-RestMethod -Method Post -Uri http://localhost:3000/sandbox/advance -ContentType application/json -Body '{}'
-```
-
-Après quelques secondes, l'app affiche **Terminé**.
-
-Pour tester un échec et le remboursement automatique, remplacer `'{}'` par `'{"status":"failed"}'` à la deuxième commande.
-
-## 7. Tester un retrait chez un agent
-
-1. Dans l'app : **Retrait**, montant `15000`, PIN. Puis simuler la validation du client :
+4. **Retrait** : montant `15000`, puis le PIN. L'écran affiche « Validez sur votre téléphone » : c'est l'étape où, en vrai, le client confirme chez Orange.
+5. Pour simuler cette validation, ouvrir une **troisième** fenêtre PowerShell :
 
    ```powershell
    Invoke-RestMethod -Method Post -Uri http://localhost:3000/sandbox/advance -ContentType application/json -Body '{}'
    ```
 
    L'app affiche un **code à 6 chiffres**. Notez-le.
-2. Transformer un autre numéro en agent :
+6. Transformer un autre numéro en agent :
 
    ```powershell
    Invoke-RestMethod -Method Post -Uri http://localhost:3000/sandbox/make-agent -ContentType application/json -Body '{"phone":"0505050505","shopName":"Boutique test"}'
    ```
 
-3. Dans l'app : se déconnecter (icône en haut à droite), se connecter avec `05 05 05 05 05`, créer un PIN. L'onglet **Agent** apparaît.
-4. Saisir le code du client puis le PIN : l'app indique le montant à remettre, et le float et les commissions de l'agent augmentent.
+7. Dans l'app : se déconnecter (icône en haut à droite), se connecter avec `05 05 05 05 05`, créer un PIN. L'onglet **Agent** apparaît.
+8. Saisir le code du client puis le PIN : l'app indique le montant à remettre, et le float et les commissions de l'agent augmentent.
+
+## 7. Tester un dépôt chez un agent
+
+Le float gagné par l'agent au retrait ci-dessus sert au dépôt.
+
+1. Côté client, le bouton **Dépôt** affiche le portefeuille à créditer et son numéro, à montrer à l'agent.
+2. Côté agent (onglet **Agent**, partie « Enregistrer un dépôt ») : numéro du client `07 58 12 34 56`, réseau Orange, montant `5000`, puis le PIN.
+3. Simuler l'arrivée de l'argent sur le portefeuille du client :
+
+   ```powershell
+   Invoke-RestMethod -Method Post -Uri http://localhost:3000/sandbox/advance -ContentType application/json -Body '{}'
+   ```
+
+   L'opération passe à **Terminé**, et le float de l'agent baisse de 5 000 FCFA.
+
+Pour tester un échec et le remboursement automatique, ajouter `-Body '{"status":"failed"}'` à la place de `'{}'`.
 
 ## Tout faire depuis VS Code
 
