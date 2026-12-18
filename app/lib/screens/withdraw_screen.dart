@@ -29,9 +29,17 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
     if (a == null || a <= 0) return setState(() => _quote = null);
     try {
       final q = await widget.api.quoteWithdrawal(a);
-      if (mounted) setState(() => _quote = q);
+      if (!mounted) return;
+      setState(() {
+        _quote = q;
+        _error = null;
+      });
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (!mounted) return;
+      setState(() {
+        _quote = null;
+        _error = e.message;
+      });
     }
   }
 
