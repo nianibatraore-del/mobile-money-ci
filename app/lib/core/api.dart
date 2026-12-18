@@ -4,10 +4,14 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'demo_backend.dart';
 import 'operators.dart';
 
 /// Adresse de l'API : `flutter run --dart-define=API_URL=https://...`
 const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://localhost:3000');
+
+/// Version de démonstration sans serveur : `--dart-define=DEMO=true` (voir demo_backend.dart).
+const demoMode = bool.fromEnvironment('DEMO');
 
 class ApiException implements Exception {
   ApiException(this.message);
@@ -99,6 +103,7 @@ class Api {
   }
 
   Future<dynamic> _send(String method, String path, [Map<String, dynamic>? body]) async {
+    if (demoMode) return DemoBackend.instance.handle(method, path, body);
     final uri = Uri.parse('$apiUrl$path');
     final headers = {
       'Content-Type': 'application/json',

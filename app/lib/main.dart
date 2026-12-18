@@ -63,7 +63,7 @@ class _MainShellState extends State<MainShell> {
     ];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mobile Money CI'),
+        title: const Text(demoMode ? 'Mobile Money CI · démo' : 'Mobile Money CI'),
         actions: [IconButton(onPressed: widget.onLogout, icon: const Icon(Icons.logout), tooltip: 'Se déconnecter')],
       ),
       body: SafeArea(child: pages[_tab.clamp(0, pages.length - 1)]),

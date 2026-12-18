@@ -66,6 +66,19 @@ class _LoginScreenState extends State<LoginScreen> {
           Text('Bienvenue', style: text.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           const Text('Orange Money, MTN MoMo, Moov Money et Wave dans une seule app.'),
+          if (demoMode) ...[
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  'Version de démonstration : aucun argent ne circule. Saisissez n\'importe quel numéro '
+                  'ivoirien (ex. 07 58 12 34 56), puis n\'importe quel code PIN à 4 chiffres.',
+                  style: text.bodySmall,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 32),
           TextField(
             controller: _phone,

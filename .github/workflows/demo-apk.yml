@@ -1,0 +1,38 @@
+name: APK de démonstration
+# Construit l'app Android en mode démo (sans serveur, DEMO=true) et la publie
+# comme pré-version GitHub, pour l'envoyer à un client.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**', 'demo/**']
+    paths: ['app/**', '.github/workflows/demo-apk.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build apk --release --dart-define=DEMO=true
+      - name: Publier l'APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="demo-${GITHUB_SHA::7}"
+          cp build/app/outputs/flutter-apk/app-release.apk MobileMoneyCI-demo.apk
+          gh release create "$tag" MobileMoneyCI-demo.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Démo $tag" --notes "Version de démonstration sans serveur (aucun argent ne circule)."
